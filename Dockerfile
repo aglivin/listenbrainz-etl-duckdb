@@ -1,12 +1,11 @@
-FROM python:3.10-slim
+FROM python:3.12-slim
 
-RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /workspace
-
-COPY requirements.txt /workspace/
-RUN pip install --no-cache-dir -r requirements.txt
-
-EXPOSE 8888
-
-CMD ["jupyter", "lab", "--ip=0.0.0.0", "--allow-root", "--no-browser"]
+RUN useradd --create-home --uid 1000 app
+WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+COPY sql ./sql
+RUN pip install --no-cache-dir . && mkdir data && chown app:app data
+USER app
+ENTRYPOINT ["listenbrainz-etl"]
+CMD ["run"]
