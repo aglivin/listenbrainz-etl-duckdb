@@ -1,32 +1,119 @@
-# Data Engineering project with sample spotify Data from https://listenbrainz.org/ in Json format
+# ETL of synthetic ListenBrainz-style listens into DuckDB: validation, idempotent load, five SQL reports
 
-Project Structure
-* `task1_elt.ipynb`: The main Jupyter notebook with ETL Transformations for task 1.
-* `task2_analysis.ipynb`: Jupyter notebook containing SQL Statements for task 2.
-* `dataset.parquet`: The source data.
-* `database/sample.db`: Duckdb DataBase.
-* `Dockerfile`, `docker-compose.yml`, `requirements.txt`: Configuration for the reproducible environment.
+[![CI](https://github.com/aglivin/listenbrainz-etl-duckdb/actions/workflows/ci.yml/badge.svg)](https://github.com/aglivin/listenbrainz-etl-duckdb/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 
+This is a small Python package. It makes fake music listens, checks them, loads them into DuckDB, and answers five questions with SQL.
 
-How to Run (Using Docker)
-Prerequisite: Docker Desktop must be installed.
+## How it works
 
-1. Unzip the project folder.
-2. Open a terminal in the folder.
-3. Run the following command:
-   ```bash
-   docker compose up --build```
-4. Open either http://localhost:8888 or check in Vs Code: "Dev Containers" extension, unter /workspace directory.
+```mermaid
+flowchart LR
+    G[generate<br/>nested JSON listens] --> V[validate<br/>is_valid]
+    V -->|valid rows| L[load<br/>flatten + sha1 id]
+    V -->|invalid rows| X[dropped]
+    L -->|NOT EXISTS| R[(stg.raw<br/>DuckDB)]
+    R --> Q[sql/*.sql<br/>five reports]
+```
 
-Or check check the Script and html output for task 2.
+## What it shows
 
+- Nested JSON (`track_metadata`, `additional_info`) is flattened into one table.
+- Each listen gets a deterministic sha1 `id`. The same listen always gets the same `id`.
+- About 5 % of the generated listens are broken on purpose. Validation drops them.
+- The load is incremental. A second run loads 0 new rows.
+- Five SQL queries answer the analytics questions.
 
-General logic for transformation (task1_etl.ipynb)
+The data is synthetic. User names are `user_001`, `user_002`, and so on. The format follows ListenBrainz.
 
-Idempotency & Hashing: The script generates a deterministic SHA-1 hash for every record (column id) based on key fields (track metadata, listen time, user). This serves as a primary key to ensure records are not duplicated during re-runs.
+## Quick start
 
-Normalization: Nested JSON structures (specifically track_metadata) are flattened and normalized into distinct columns to make the data queryable.
+With uv (Python 3.12):
 
-Strict Validation: A custom validation layer filters the dataset. It enforces schema rules, such as ensuring IDs are 36-character strings, timestamps are valid, and numerical values (like duration) fall within logical ranges. Invalid rows are discarded to maintain data quality.
+```bash
+uv sync
+uv run listenbrainz-etl run
+uv run listenbrainz-etl report
+```
 
-Incremental Loading: The validated data is loaded into the stg.raw table in DuckDB. The script uses a WHERE NOT EXISTS clause to perform an incremental load, adding only new records that do not already exist in the database.
+With Docker:
+
+```bash
+docker compose run --rm etl run
+docker compose run --rm etl report
+```
+
+Options for `run`: `--users 20 --days 30 --seed 42 --db data/listens.duckdb`.
+
+## Example output
+
+`run`, first time and second time with the same seed:
+
+```text
+generated: 2179
+valid:     2073
+loaded:    2073
+
+generated: 2179
+valid:     2073
+loaded:    0
+```
+
+`report` (the first rows of two of the five queries):
+
+```text
+top_users
+user_name  listens
+---------  -------
+user_016   154
+user_001   149
+user_003   127
+
+users_on_day
+users
+-----
+13
+```
+
+`users_on_day` counts distinct users on 2019-03-01, not listens.
+
+## The five queries
+
+| File | Question |
+|---|---|
+| `sql/top_users.sql` | Who are the top 10 users by number of listens? |
+| `sql/users_on_day.sql` | How many users listened on 2019-03-01? |
+| `sql/first_song.sql` | What was the first song of each user? One row per user. |
+| `sql/top_days.sql` | What are the top 3 days of each user? |
+| `sql/active_users.sql` | How many users were active in the last 7 days, and what share is that? |
+
+## Repository structure
+
+```text
+src/listenbrainz_etl/   generate.py, validate.py, load.py, cli.py
+sql/                    the five queries
+tests/                  pytest tests
+Dockerfile              python:3.12-slim, non-root user
+docker-compose.yml      one service, data/ mounted
+```
+
+## Tests
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```
+
+CI runs the same three commands on every pull request and on every push to main.
+
+## Limits
+
+- The data is synthetic. It is not real ListenBrainz data.
+- The format is modelled on ListenBrainz. Not every ListenBrainz field is covered.
+- One process writes to the DuckDB file at a time.
+
+## Author and license
+
+Created by Andrei Glivinschi ([@aglivin](https://github.com/aglivin)). The code and the documentation are open under the [MIT License](LICENSE): you can use and change them, but the copyright notice with the author name must stay in every copy.
