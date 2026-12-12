@@ -6,13 +6,13 @@ ANCHOR_DAY = datetime(2019, 3, 1, tzinfo=UTC)
 INVALID_SHARE = 0.05
 ARTISTS = [
     "Nova Echo",
-    "The Paper Kites",
+    "Folded Maps",
     "Lumen",
     "Harbour Lights",
     "Velvet Static",
     "Orchid Club",
     "Mono Tide",
-    "Glass Animals Anonymous",
+    "Tin Aquarium",
     "Red Meadow",
     "Quiet Harvest",
     "Neon Orchard",

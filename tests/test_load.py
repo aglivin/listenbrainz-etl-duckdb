@@ -36,3 +36,7 @@ def test_nested_fields_are_flattened():
     load(con, valid_listens())
     row = con.execute("select artist_name, track_name, tracknumber from stg.raw limit 1").fetchone()
     assert row[0] and row[1]
+
+
+def test_empty_batch_loads_nothing():
+    assert load(duckdb.connect(), []) == 0

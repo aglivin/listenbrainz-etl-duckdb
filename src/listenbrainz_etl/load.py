@@ -75,6 +75,8 @@ def create_table(con) -> None:
 
 def load(con, listens: list[dict]) -> int:
     create_table(con)
+    if not listens:
+        return 0
     rows = {row[0]: row for row in map(to_row, listens)}.values()
     con.execute("CREATE OR REPLACE TEMP TABLE batch AS SELECT * FROM stg.raw LIMIT 0")
     placeholders = ", ".join("?" for _ in COLUMNS)
