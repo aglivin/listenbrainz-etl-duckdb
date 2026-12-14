@@ -8,14 +8,7 @@ This is a small Python package. It makes fake music listens, checks them, loads 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    G[generate<br/>nested JSON listens] --> V[validate<br/>is_valid]
-    V -->|valid rows| L[load<br/>flatten + sha1 id]
-    V -->|invalid rows| X[dropped]
-    L -->|NOT EXISTS| R[(stg.raw<br/>DuckDB)]
-    R --> Q[sql/*.sql<br/>five reports]
-```
+[![ETL: generate, validate, load into DuckDB, report](docs/diagrams/flow.svg)](docs/diagrams/flow.svg?raw=true)
 
 ## What it shows
 

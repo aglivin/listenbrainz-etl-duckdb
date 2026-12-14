@@ -1,0 +1,22 @@
+{
+  "options": {"prefix": "listens", "title": "ETL of synthetic listens into DuckDB", "description": "You can run it twice without double counting.", "legend": {"kinds": [["ext", "Data"], ["task", "Step"], ["gold", "DuckDB"], ["dash", "Report"], ["fail", "Dropped"]]}},
+  "lanes": [
+    {"id": "a", "title": "GENERATE", "sub": ["Python"], "width": 190},
+    {"id": "b", "title": "VALIDATE", "sub": ["per row"], "width": 190},
+    {"id": "c", "title": "LOAD", "sub": ["idempotent"], "width": 200},
+    {"id": "d", "title": "STORE", "sub": ["DuckDB"], "width": 190},
+    {"id": "e", "title": "REPORT", "sub": ["SQL files"], "width": 190}
+  ],
+  "nodes": [
+    {"id": "g", "lane": "a", "kind": "ext", "badge": "DATA", "title": "Nested JSON", "sub": ["~synthetic listens"]},
+    {"id": "v", "lane": "b", "kind": "task", "badge": "STEP", "title": "Check each row", "sub": ["is_valid"]},
+    {"id": "x", "lane": "b", "kind": "fail", "badge": "INVALID", "title": "Dropped", "sub": ["~invalid rows"]},
+    {"id": "l", "lane": "c", "kind": "task", "badge": "STEP", "title": "Flatten and hash", "sub": ["~sha1 id per listen", "~insert if not exists"]},
+    {"id": "s", "lane": "d", "kind": "gold", "badge": "DUCKDB", "title": "Raw table", "sub": ["stg.raw"]},
+    {"id": "q", "lane": "e", "kind": "dash", "badge": "SQL", "title": "Five reports", "sub": ["sql/*.sql"]}
+  ],
+  "edges": [
+    {"from": "g", "to": "v", "style": "data"}, {"from": "v", "to": "l", "style": "data"}, {"from": "v", "to": "x", "style": "fail"},
+    {"from": "l", "to": "s", "style": "data"}, {"from": "s", "to": "q", "style": "data"}
+  ]
+}
